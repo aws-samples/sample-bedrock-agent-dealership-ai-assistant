@@ -9,7 +9,8 @@ from aws_cdk import (
     aws_iam as iam,
     aws_s3 as s3,
     aws_s3_notifications as s3_notifications,
-    aws_bedrock as bedrock_cdk,
+    aws_bedrockagentcore as agentcore,
+    aws_ecr_assets as ecr_assets,
     aws_cloudfront as cloudfront,
     aws_cloudfront_origins as origins,
     aws_s3_deployment as s3deploy,
@@ -347,9 +348,9 @@ class DealershipAiCdkStack(Stack):
         )
 
     #---------------------------------------------------------------------------
-    # Bedrock Agent
+    # Bedrock AgentCore Runtime
     #---------------------------------------------------------------------------
-   
+
         test_drive_booking_table = dynamodb.Table(
             self, "test-drive-bookings",
             partition_key=dynamodb.Attribute(
@@ -361,61 +362,6 @@ class DealershipAiCdkStack(Stack):
 
         )
 
-    
-        action_group_book_test_drive_function = lambda_.Function(
-             self, "BookTestDrive",
-             handler="book_test_drive.lambda_handler",
-             runtime=lambda_.Runtime.PYTHON_3_13,
-             code=lambda_.Code.from_asset("agent_functions/"),
-             environment={
-                 "TABLE_NAME": test_drive_booking_table.table_name
-             }
-         )  
-        
-        test_drive_booking_table.grant_read_write_data(action_group_book_test_drive_function)
-         
-        ag_book_test_drive = bedrock.AgentActionGroup(
-                name='book_test_drive',
-                description= 'Get available test drive appointments and book them.',
-                executor=bedrock.ActionGroupExecutor.fromlambda_function(
-                  action_group_book_test_drive_function,
-                ),
-                enabled= True,
-                api_schema= bedrock.ApiSchema.from_local_asset("agent_action_schemas/book_test_drive.yaml")
-                ) 
-        
-
-        action_group_query_inventory_function = lambda_.Function(
-            self, "QueryInventory",
-            handler="query_inventory.lambda_handler",
-            runtime=lambda_.Runtime.PYTHON_3_13,
-            code=lambda_.Code.from_asset("agent_functions/"),
-            environment={
-                "API_GATEWAY_URL": api.url
-            }
-        )
-
-        # Grant the Lambda function permission to invoke the API using IAM auth
-        # This creates the appropriate IAM policy for the Lambda execution role
-        action_group_query_inventory_function.add_to_role_policy(
-            iam.PolicyStatement(
-                actions=["execute-api:Invoke"],
-                resources=[f"arn:aws:execute-api:{self.region}:{self.account}:{api.rest_api_id}/*/{method}/{path}"
-                        for method, path in [("GET", "cars"), ("GET", "cars/*")]]  # Add all paths and methods you need
-            )
-        )
-        
-
-        ag_query_inventory = bedrock.AgentActionGroup(
-                name='query_vehicle_inventory',
-                description= 'Gets vehicle details from the inventory API.',
-                executor=bedrock.ActionGroupExecutor.fromlambda_function(
-                  action_group_query_inventory_function,
-                ),
-                enabled= True,
-                api_schema= bedrock.ApiSchema.from_local_asset("agent_action_schemas/query_inventory.yaml")
-                ) 
-
         enquiries_table = dynamodb.Table(
             self, "dealership-enquiries",
             partition_key=dynamodb.Attribute(
@@ -426,111 +372,63 @@ class DealershipAiCdkStack(Stack):
             removal_policy=RemovalPolicy.DESTROY,
         )
 
-              
+        # Foundation model used by the agent (cross-region inference profile)
+        agent_model_id = "us.anthropic.claude-sonnet-4-5-20250929-v1:0"
 
-        action_group_capture_enquiry_function = lambda_.Function(
-             self, "CaptureEnquiry",
-             handler="capture_enquiry.lambda_handler",
-             runtime=lambda_.Runtime.PYTHON_3_13,
-             code=lambda_.Code.from_asset("agent_functions/"),
-             environment={
-                 "TABLE_NAME": enquiries_table.table_name
-             }
-         )
-        
-        enquiries_table.grant_read_write_data(action_group_capture_enquiry_function)
-        
-        ag_capture_enquiry = bedrock.AgentActionGroup(
-                name='capture_enquiry',
-                description= 'Capture an enquiry or lead from the user for a human follow up.',
-                executor=bedrock.ActionGroupExecutor.fromlambda_function(
-                  action_group_capture_enquiry_function,
-                ),
-                enabled= True,
-                function_schema=bedrock_cdk.CfnAgent.FunctionSchemaProperty(
-                    functions=[bedrock_cdk.CfnAgent.FunctionProperty(
-                        name="capture_enquiry_for_follow_up",
-
-                        parameters={
-                            "emailAddress": bedrock_cdk.CfnAgent.ParameterDetailProperty(
-                                type="string",
-
-                                # the properties below are optional
-                                description="Users email address",
-                                required=True
-                            ),
-                            "enquiry": bedrock_cdk.CfnAgent.ParameterDetailProperty(
-                                type="string",
-
-                                # the properties below are optional
-                                description="The enquiry or lead for a human to follow up on",
-                                required=True
-                            )
-                        }
-                    )]
-                )
-        ) 
-
-
-        action_group_get_todays_date_function = lambda_.Function(
-             self, "GetTodaysDate",
-             handler="get_todays_date.lambda_handler",
-             runtime=lambda_.Runtime.PYTHON_3_13,
-             code=lambda_.Code.from_asset("agent_functions/"),
-         )
-        
-        ag_get_todays_date = bedrock.AgentActionGroup(
-                name='get_todays_date',
-                description= 'Gets the current date and time.',
-                executor=bedrock.ActionGroupExecutor.fromlambda_function(
-                    action_group_get_todays_date_function,
-                ),
-                enabled= True,
-                function_schema=bedrock_cdk.CfnAgent.FunctionSchemaProperty(
-                    functions=[bedrock_cdk.CfnAgent.FunctionProperty(
-                        name="get_current_date"
-                    )]
-                ) 
+        # Agent container image built from ./agent (AgentCore Runtime requires linux/arm64)
+        agent_runtime = agentcore.Runtime(
+            self, "DealershipAgentRuntime",
+            runtime_name="dealership_ai_agent",
+            description="AI assistant agent for the AnyCompany Auto car dealership website.",
+            agent_runtime_artifact=agentcore.AgentRuntimeArtifact.from_asset(
+                "agent",
+                platform=ecr_assets.Platform.LINUX_ARM64
+            ),
+            environment_variables={
+                "API_GATEWAY_URL": api.url,
+                "KNOWLEDGE_BASE_ID": kb.knowledge_base_id,
+                "BEDROCK_MODEL_ID": agent_model_id,
+                "BOOKINGS_TABLE_NAME": test_drive_booking_table.table_name,
+                "ENQUIRIES_TABLE_NAME": enquiries_table.table_name
+            }
         )
 
-        orchestration = open('prompts/orchestration.txt', encoding="utf-8").read()
-
-        agent = bedrock.Agent(
-            self,
-            "DealerAIAgent",
-            instruction="You are an AI assistant for a car dealership website called \"AnyCompany Auto\" that sells new and used cars. You help customers find vehicles using the stock inventory, and answer questions about the vehicles. You can also answer questions about the dealership itself such as location, opening hours and booking test drives. You should capture any sales leads or enquiries for a human to follow up on where required. Do not answer questions that are not about vehicles or the car dealership. Do not recommend vehicles that are not sold by this dealership. ",
-            knowledge_bases=[kb],
-            user_input_enabled= True,
-            should_prepare_agent=True,
-            foundation_model=bedrock.BedrockFoundationModel.ANTHROPIC_CLAUDE_3_5_SONNET_V2_0,
-            prompt_override_configuration= bedrock.PromptOverrideConfiguration.from_steps(
-                steps=[
-                    bedrock.PromptStepConfiguration(
-                        step_type=bedrock.AgentStepType.ORCHESTRATION,
-                        step_enabled= True,
-                        custom_prompt_template= orchestration,
-                        inference_config=bedrock.InferenceConfiguration(
-                            temperature=0.0,
-                            top_k=250,
-                            top_p=1,
-                            maximum_length=2048,
-                            stop_sequences=['</invoke>', '</answer>', '</error>'],
-                        ),
-                    ),
+        # Invoke the foundation model (via cross-region inference profile)
+        agent_runtime.add_to_role_policy(
+            iam.PolicyStatement(
+                actions=[
+                    "bedrock:InvokeModel",
+                    "bedrock:InvokeModelWithResponseStream"
+                ],
+                resources=[
+                    "arn:aws:bedrock:*::foundation-model/*",
+                    f"arn:aws:bedrock:*:{self.account}:inference-profile/*"
                 ]
-            ),
-
             )
-        
-        agent.add_action_group(ag_book_test_drive)  
-        agent.add_action_group(ag_query_inventory)   
-        agent.add_action_group(ag_capture_enquiry)
-        agent.add_action_group(ag_get_todays_date)
+        )
 
-        agent_alias= bedrock.AgentAlias(self, 
-                                        'PrdAlias',
-                                        description='Live production alias for agent.',
-                                        agent=agent)
+        # Query the knowledge base via the Retrieve API
+        agent_runtime.add_to_role_policy(
+            iam.PolicyStatement(
+                actions=["bedrock:Retrieve"],
+                resources=[
+                    f"arn:aws:bedrock:{self.region}:{self.account}:knowledge-base/{kb.knowledge_base_id}"
+                ]
+            )
+        )
+
+        # Call the vehicle inventory API using IAM auth
+        agent_runtime.add_to_role_policy(
+            iam.PolicyStatement(
+                actions=["execute-api:Invoke"],
+                resources=[f"arn:aws:execute-api:{self.region}:{self.account}:{api.rest_api_id}/*/{method}/{path}"
+                        for method, path in [("GET", "cars"), ("GET", "cars/*")]]
+            )
+        )
+
+        # Read/write test drive bookings and enquiries
+        test_drive_booking_table.grant_read_write_data(agent_runtime.role)
+        enquiries_table.grant_read_write_data(agent_runtime.role)
 
 
     #---------------------------------------------------------------------------
@@ -588,12 +486,11 @@ class DealershipAiCdkStack(Stack):
             runtime=lambda_.Runtime.PYTHON_3_13,
             code= lambda_.Code.from_asset("functions/"),
             environment={
-                "AGENT_ID": agent.agent_id,
-                "AGENT_ALIAS": agent_alias.alias_id
+                "AGENT_RUNTIME_ARN": agent_runtime.agent_runtime_arn
             },
             timeout=Duration.seconds(30)
         )
-        
+
         agent_resource = agent_api.root.add_resource("agent")
         agent_resource.add_method(
             "POST",
@@ -601,8 +498,8 @@ class DealershipAiCdkStack(Stack):
             authorizer=agent_auth,
             authorization_type=apigateway.AuthorizationType.COGNITO
         )
-        
-        agent_alias.grant_invoke(invoke_agent_function)
+
+        agent_runtime.grant_invoke(invoke_agent_function)
 
     #---------------------------------------------------------------------------
     # Dealership Website
@@ -689,4 +586,5 @@ class DealershipAiCdkStack(Stack):
         CfnOutput(self, 'S3DataSourceId', value=kb_data_source.data_source_id, description="Bedrock Knowledge Base data source Id")
         CfnOutput(self, 'DealershipKBDocsBucket', value= documents_bucket.bucket_name, description="Bedrock Knowledge Base - Documents S3 Bucket")
         CfnOutput(self, 'InventoryApiUrl', value= api.url, description="Vehicle Inventory API URL")
+        CfnOutput(self, 'AgentRuntimeArn', value= agent_runtime.agent_runtime_arn, description="Bedrock AgentCore Runtime ARN")
         CfnOutput(self, 'AgentInvokerApiUrl', value= agent_api.url, description="Agent Invoker API URL")

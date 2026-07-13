@@ -31,6 +31,7 @@ stack = DealershipAiCdkStack(app, "DealershipAiCdkStack",
 NagSuppressions.add_stack_suppressions(stack, [{"id":"AwsSolutions-IAM4", "reason":"AWSLambdaBasicExecutionRole used for Lambda function logging"}])
 NagSuppressions.add_stack_suppressions(stack, [{"id":"AwsSolutions-IAM5", "reason":"Confirmed use of wildcard is by design or part of S3 deployment construct"}])
 NagSuppressions.add_stack_suppressions(stack, [{"id":"AwsSolutions-COG3", "reason":"AdvancedSecurityMode not required for demo"}])
+NagSuppressions.add_stack_suppressions(stack, [{"id":"AwsSolutions-COG8", "reason":"Cognito Plus feature plan not required for demo"}])
 NagSuppressions.add_stack_suppressions(stack, [{"id":"AwsSolutions-S1", "reason":"S3 server access logs not required for demo"}])
 NagSuppressions.add_stack_suppressions(stack, [{"id":"AwsSolutions-L1", "reason":"Older Lambda runtime in managed constructs"}])
 NagSuppressions.add_stack_suppressions(stack, [{"id":"AwsSolutions-APIG2", "reason":"Request validation not required for demo"}])

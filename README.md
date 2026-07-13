@@ -1,6 +1,6 @@
-# Amazon Bedrock Agents Sample - Car Dealership Website AI Assistant
+# Amazon Bedrock AgentCore Sample - Car Dealership Website AI Assistant
 
-A sample AI assistant for a car dealership website using [Amazon Bedrock Agents](https://aws.amazon.com/bedrock/agents/). The agentic solution is designed to help customers:
+A sample AI assistant for a car dealership website using [Amazon Bedrock AgentCore](https://aws.amazon.com/bedrock/agentcore/) and the [Strands Agents SDK](https://strandsagents.com/). The agentic solution is designed to help customers:
 * Find their perfect vehicle using a real-time stock inventory API
 * Answer questions about the dealership using a knowledge base
 * Capture customer enquiries for humman follow-up
@@ -8,7 +8,9 @@ A sample AI assistant for a car dealership website using [Amazon Bedrock Agents]
 
 The project features a basic car dealership web user interface to simulate the real world use case.
 
-The sample code is written using the [AWS Cloud Development Kit (CDK)](https://aws.amazon.com/cdk/) in Python. 
+The sample code is written using the [AWS Cloud Development Kit (CDK)](https://aws.amazon.com/cdk/) in Python.
+
+> **Note:** This project was previously built on Amazon Bedrock Agents, which is now [Amazon Bedrock Agents Classic and in maintenance mode](https://docs.aws.amazon.com/bedrock/latest/userguide/agents-classic-maintenance-mode.html). It has been migrated to a code-defined agent (Strands Agents) hosted on [Amazon Bedrock AgentCore Runtime](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/what-is-bedrock-agentcore.html). The previous agent action groups are now implemented as in-code tools, and the Amazon Bedrock Knowledge Base (unaffected by maintenance mode) is queried via the Retrieve API.
 
 ## Components
 
@@ -16,43 +18,40 @@ The sample code is written using the [AWS Cloud Development Kit (CDK)](https://a
     * Simple HTML, CSS and JavaScript code hosted in [Amazon S3](https://aws.amazon.com/s3/) and fronted by [Amazon CloudFront](https://aws.amazon.com/cloudfront/).
 *  **Vehicle Inventory API**
     * Vehicle stock and specification data hosted in [Amazon DynamoDB](https://aws.amazon.com/dynamodb/) with [Amazon API Gateway](https://aws.amazon.com/api-gateway/) and [AWS Lambda](https://aws.amazon.com/lambda/) providing the API. Uses [AWS IAM auth](https://docs.aws.amazon.com/apigateway/latest/developerguide/permissions.html) on the API (M2M).
-*  **Amazon Bedrock Agent**
-    * [Amazon Bedrock Agent](https://aws.amazon.com/bedrock/agents/) configuration using action groups for test drive bookings, capturing enquiries to DynamoDB and querying the inventory API. AWS Lambda functions provide the action group logic.
+*  **Amazon Bedrock AgentCore Runtime Agent**
+    * A [Strands Agents](https://strandsagents.com/) agent hosted on [Amazon Bedrock AgentCore Runtime](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/agents-tools-runtime.html) as a container. The agent has in-code tools for test drive bookings, capturing enquiries to DynamoDB, querying the inventory API and searching the knowledge base.
 *  **Amazon Bedrock Knowledge Base**
-    * [Amazon Bedrock Knowledge Base](https://aws.amazon.com/bedrock/knowledge-bases/) containing information about the dealership for the AI assistant agent to use. Uses [Amazon OpenSearch Serverless](https://aws.amazon.com/opensearch-service/features/serverless/) for the vector store and Amazon S3 containing website HTML files as the data source.
+    * [Amazon Bedrock Knowledge Base](https://aws.amazon.com/bedrock/knowledge-bases/) containing information about the dealership for the AI assistant agent to use. Uses [Amazon OpenSearch Serverless](https://aws.amazon.com/opensearch-service/features/serverless/) for the vector store and Amazon S3 containing website HTML files as the data source. The agent queries it with the Bedrock Retrieve API via a tool.
 *  **Agent Invoker API**
-    * REST API to invoke the agent from the website frontend and get a response. Deployed using Amazon API Gateway and AWS Lambda. Uses [Amazon Cognito](https://aws.amazon.com/cognito/) for auth.
+    * REST API to invoke the agent from the website frontend and get a response. Deployed using Amazon API Gateway and AWS Lambda calling the AgentCore `InvokeAgentRuntime` API. Uses [Amazon Cognito](https://aws.amazon.com/cognito/) for auth.
 
 ## Architecture
+
+> **Note:** The diagrams below predate the migration to Amazon Bedrock AgentCore. The Amazon Bedrock Agent, its action group Lambda functions and the agent alias are now replaced by a single containerized Strands agent hosted on Amazon Bedrock AgentCore Runtime. The rest of the architecture is unchanged.
+
 ![Architecture diagram - agent flow](./docs/architecture-1.png)
-*Architecture diagram showing Amazon Bedrock Agent flow*
+*Architecture diagram showing the agent flow*
 
 
 ![Architecture diagram - action group detail](./docs/architecture-2.png)
-*Architecture diagram showing knowledge base and actioin group detail*
+*Architecture diagram showing knowledge base and action detail*
 
 
 ## Repository Structure
 ```
 .
-├── agent_action_schemas/           # OpenAPI schemas for Amazon Bedrock Agent actions
-│   ├── book_test_drive.yaml          # Schema for test drive booking endpoints
-│   └── query_inventory.yaml          # Schema for inventory query endpoints
-├── agent_functions/                # AWS Lambda functions for Bedrock Agent actions
-│   ├── book_test_drive.py            # Handles test drive scheduling
-│   ├── capture_enquiry.py            # Captures and stores customer enquiries in a database for human follow up
-│   ├── get_todays_date.py            # Utility for date operations
-│   └── query_inventory.py            # Queries the live vehicle inventory API
+├── agent/                          # Containerized agent hosted on Bedrock AgentCore Runtime
+│   ├── agent.py                      # Strands agent with tools for inventory, bookings, enquiries and KB search
+│   ├── Dockerfile                    # linux/arm64 container image definition
+│   └── requirements.txt              # Agent dependencies (bedrock-agentcore, strands-agents)
 ├── functions/                      # Core AWS Lambda functions
-│   ├── agent_invoker.py              # Handles Amazon Bedrock Agent interactions
+│   ├── agent_invoker.py              # Invokes the agent via the AgentCore InvokeAgentRuntime API
 │   └── get_vehicle_inventory.py      # Manages vehicle inventory data
 │   └── kb_ingestion.py               # Automatically syncs the knowledge base S3 data source when files are updates/added/deleted
 ├── dealership_ai_cdk/              # AWS CDK infrastructure code
 │   └── dealership_ai_cdk_stack.py    # Main infrastructure stack
 ├── inventory_seed/                 # Initial vehicle inventory data for Amazon DynamoDB
 │   ├── inventory.json                # DynamoDB JSON data to populate the databaase - modify as you wish
-├── prompts/                        # Agent prompt overrides
-│   ├── orchestration.txt             # Overrides the orchestration prompt to format vehicle inventory data
 ├── website/                        # Frontend web application
 │   ├── index.html  
 │   ├── script.js       
@@ -68,8 +67,10 @@ The sample code is written using the [AWS Cloud Development Kit (CDK)](https://a
 - AWS CLI configured with appropriate credentials
 - Node.js and npm (for CDK deployment)
 - AWS CDK CLI installed (`npm install -g aws-cdk`)
+- Docker (or a compatible builder) running locally - the agent container image is built during deployment
 - An AWS account with permissions to create required resources
-- By default the project uses the `Anthropic Claude 3.5 Sonnet v2` foundation model for the agent. Ensure you are using an [AWS Region that supports this model](https://docs.aws.amazon.com/bedrock/latest/userguide/models-regions.html). If you do not specify a region the CDK code defaults to using `us-west-2 (Oregon)` as the AWS Region.
+- An [AWS Region where Amazon Bedrock AgentCore is available](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/agentcore-regions.html). If you do not specify a region the CDK code defaults to using `us-west-2 (Oregon)` as the AWS Region.
+- By default the project uses the `Anthropic Claude Sonnet 4.5` foundation model for the agent via a US cross-region inference profile. You can change this via the `agent_model_id` variable in the CDK stack.
 
 ### Installation
 
@@ -98,8 +99,8 @@ pip install -r requirements-dev.txt
 
 4. Enable Amazon Bedrock model access in the region you are using by [following these instructions](https://docs.aws.amazon.com/bedrock/latest/userguide/model-access-modify.html). By default the project requires the following Models:
 ```
-ANTHROPIC_CLAUDE_3_5_SONNET_V2_0
-TITAN_EMBED_TEXT_V2_1024
+Anthropic Claude Sonnet 4.5 (us.anthropic.claude-sonnet-4-5-20250929-v1:0)
+Amazon Titan Text Embeddings V2 (amazon.titan-embed-text-v2:0)
 ```
 
 5. Deploy the infrastructure:
