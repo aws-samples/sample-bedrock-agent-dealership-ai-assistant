@@ -3,7 +3,6 @@ import boto3
 import os
 import uuid
 import logging
-import time
 
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
@@ -25,9 +24,6 @@ def lambda_handler(event, context):
     logger.info(f"Event details: {json.dumps(event)}")
     
     try:
-        # Wait a short time to allow multiple changes to coalesce (reduces multiple ingestion jobs)
-        time.sleep(2)
-        
         # Start the ingestion job
         response = bedrock_agent.start_ingestion_job(
             dataSourceId=data_source_id,

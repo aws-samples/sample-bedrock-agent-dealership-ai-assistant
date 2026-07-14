@@ -15,9 +15,9 @@ from aws_cdk import (
     aws_cloudfront_origins as origins,
     aws_s3_deployment as s3deploy,
     custom_resources as cr,
-    aws_cloudfront as cloudfront,
     aws_cognito as cognito,
-    aws_logs as logs
+    aws_logs as logs,
+    aws_wafv2 as wafv2,
 )
 
 from cdklabs.generative_ai_cdk_constructs import (
@@ -39,8 +39,9 @@ class DealershipAiCdkStack(Stack):
         
         user_pool = cognito.UserPool(
             self, "DealershipUserPool",
-            self_sign_up_enabled=True,
-            auto_verify=cognito.AutoVerifiedAttrs(email=True),  
+            feature_plan=cognito.FeaturePlan.ESSENTIALS,
+            self_sign_up_enabled=False,
+            auto_verify=cognito.AutoVerifiedAttrs(email=True),
             standard_attributes=cognito.StandardAttributes(
                 email=cognito.StandardAttribute(
                     required=True,
@@ -64,27 +65,25 @@ class DealershipAiCdkStack(Stack):
             "DealershipDomain",
             cognito_domain=cognito.CognitoDomainOptions(
                 domain_prefix=domain_prefix
-            )
+            ),
+            managed_login_version=cognito.ManagedLoginVersion.NEWER_MANAGED_LOGIN
         )
         
         # Client for website
         website_client = user_pool.add_client(
             "WebsiteClient",
-            generate_secret=True,
+            generate_secret=False,
             o_auth=cognito.OAuthSettings(
                 flows=cognito.OAuthFlows(
-                    authorization_code_grant=True,
-                    implicit_code_grant=True
+                    authorization_code_grant=True
                 ),
                 scopes=[
                     cognito.OAuthScope.EMAIL,
                     cognito.OAuthScope.OPENID,
                     cognito.OAuthScope.PROFILE,
-                    cognito.OAuthScope.COGNITO_ADMIN
                 ],
                 callback_urls=[
                     "http://localhost:8080/",  # Local development
-                    "http://localhost:8080/callback.html",  # Local development callback
                 ],
                 logout_urls=[
                     "http://localhost:8080/",  # Local development
@@ -92,6 +91,14 @@ class DealershipAiCdkStack(Stack):
             )
         )
         
+        # Managed Login branding (required for the newer managed login UI to render)
+        cognito.CfnManagedLoginBranding(
+            self, "DealershipManagedLoginBranding",
+            user_pool_id=user_pool.user_pool_id,
+            client_id=website_client.user_pool_client_id,
+            use_cognito_provided_values=True,
+        )
+
         # Identity pool for federated identities
         identity_pool = cognito.CfnIdentityPool(
             self, "DealershipIdentityPool",
@@ -121,14 +128,16 @@ class DealershipAiCdkStack(Stack):
             )
         )
         
-        # Attach policies to the authenticated role
+        # Attach policies to the authenticated role (scoped to this stack's APIs)
         authenticated_role.add_to_policy(
             iam.PolicyStatement(
                 effect=iam.Effect.ALLOW,
                 actions=[
                     "execute-api:Invoke"
                 ],
-                resources=["*"]  # Scope this down in production
+                resources=[
+                    f"arn:aws:execute-api:{self.region}:{self.account}:*/prod/*"
+                ]
             )
         )
         
@@ -182,7 +191,7 @@ class DealershipAiCdkStack(Stack):
             description="Car Dealership Inventory API",
             deploy_options=apigateway.StageOptions(
                 stage_name="prod",
-                data_trace_enabled=True,
+                data_trace_enabled=False,
                 logging_level=apigateway.MethodLoggingLevel.INFO,
                 access_log_destination=apigateway.LogGroupLogDestination(inventory_api_logs),
                 access_log_format=apigateway.AccessLogFormat.json_with_standard_fields(
@@ -233,7 +242,7 @@ class DealershipAiCdkStack(Stack):
         )
 
         # Load sample data from JSON file
-        with open('./inventory_seed/inventory.json', 'r') as file:
+        with open('./inventory_seed/inventory.json', 'r', encoding='utf-8') as file:
             items = json.load(file)
         
         # Create IAM policy for DynamoDB access
@@ -287,6 +296,8 @@ class DealershipAiCdkStack(Stack):
             removal_policy=RemovalPolicy.DESTROY,
             auto_delete_objects=True,
             enforce_ssl=True,
+            encryption=s3.BucketEncryption.S3_MANAGED,
+            versioned=True,
         )
 
         # Deploy website content to the S3 bucket for indexing
@@ -372,8 +383,11 @@ class DealershipAiCdkStack(Stack):
             removal_policy=RemovalPolicy.DESTROY,
         )
 
-        # Foundation model used by the agent (cross-region inference profile)
-        agent_model_id = "us.anthropic.claude-sonnet-4-5-20250929-v1:0"
+        # Foundation model — cross-region inference profile prefix is derived from
+        # the deployment region so the stack works in US, EU, or AP regions.
+        region_prefix_map = {"us-": "us", "eu-": "eu", "ap-": "ap", "ca-": "us", "sa-": "us", "me-": "eu", "af-": "eu"}
+        inference_prefix = next((v for k, v in region_prefix_map.items() if self.region.startswith(k)), "us")
+        agent_model_id = f"{inference_prefix}.anthropic.claude-sonnet-5"
 
         # Agent container image built from ./agent (AgentCore Runtime requires linux/arm64)
         agent_runtime = agentcore.Runtime(
@@ -401,7 +415,7 @@ class DealershipAiCdkStack(Stack):
                     "bedrock:InvokeModelWithResponseStream"
                 ],
                 resources=[
-                    "arn:aws:bedrock:*::foundation-model/*",
+                    "arn:aws:bedrock:*::foundation-model/anthropic.*",
                     f"arn:aws:bedrock:*:{self.account}:inference-profile/*"
                 ]
             )
@@ -450,7 +464,7 @@ class DealershipAiCdkStack(Stack):
             description="Car Dealership Amazon Bedrock Agent API",
             deploy_options=apigateway.StageOptions(
                 stage_name="prod",
-                data_trace_enabled=True,
+                data_trace_enabled=False,
                 logging_level=apigateway.MethodLoggingLevel.INFO,
                 access_log_destination=apigateway.LogGroupLogDestination(agent_api_logs),
                 access_log_format=apigateway.AccessLogFormat.json_with_standard_fields(
@@ -488,18 +502,78 @@ class DealershipAiCdkStack(Stack):
             environment={
                 "AGENT_RUNTIME_ARN": agent_runtime.agent_runtime_arn
             },
-            timeout=Duration.seconds(30)
+            timeout=Duration.minutes(5)
         )
 
         agent_resource = agent_api.root.add_resource("agent")
-        agent_resource.add_method(
+        agent_method = agent_resource.add_method(
             "POST",
             apigateway.LambdaIntegration(invoke_agent_function),
             authorizer=agent_auth,
             authorization_type=apigateway.AuthorizationType.COGNITO
         )
 
+        # NOTE: API Gateway REST API response streaming (ResponseTransferMode: STREAM)
+        # requires the Lambda to use the Node.js streaming handler format
+        # (awslambda.streamifyResponse). Python managed runtimes do not support the
+        # 3-arg streaming handler signature. The 29-second default integration timeout
+        # is sufficient for this demo (typical agent responses complete in 3-5 seconds).
+        # For production workloads needing longer timeouts, consider a Lambda Function
+        # URL fronted by CloudFront, or migrate the invoker to Node.js.
+
         agent_runtime.grant_invoke(invoke_agent_function)
+
+        # WAF WebACL for rate limiting and protection on the agent API
+        agent_waf_acl = wafv2.CfnWebACL(
+            self, "AgentApiWafAcl",
+            default_action=wafv2.CfnWebACL.DefaultActionProperty(allow={}),
+            scope="REGIONAL",
+            visibility_config=wafv2.CfnWebACL.VisibilityConfigProperty(
+                cloud_watch_metrics_enabled=True,
+                metric_name="AgentApiWaf",
+                sampled_requests_enabled=True,
+            ),
+            rules=[
+                wafv2.CfnWebACL.RuleProperty(
+                    name="RateLimitPerIP",
+                    priority=1,
+                    action=wafv2.CfnWebACL.RuleActionProperty(block={}),
+                    visibility_config=wafv2.CfnWebACL.VisibilityConfigProperty(
+                        cloud_watch_metrics_enabled=True,
+                        metric_name="AgentApiRateLimit",
+                        sampled_requests_enabled=True,
+                    ),
+                    statement=wafv2.CfnWebACL.StatementProperty(
+                        rate_based_statement=wafv2.CfnWebACL.RateBasedStatementProperty(
+                            limit=100,
+                            aggregate_key_type="IP",
+                        )
+                    ),
+                ),
+                wafv2.CfnWebACL.RuleProperty(
+                    name="AWSManagedRulesCommonRuleSet",
+                    priority=2,
+                    override_action=wafv2.CfnWebACL.OverrideActionProperty(none={}),
+                    visibility_config=wafv2.CfnWebACL.VisibilityConfigProperty(
+                        cloud_watch_metrics_enabled=True,
+                        metric_name="AgentApiCommonRules",
+                        sampled_requests_enabled=True,
+                    ),
+                    statement=wafv2.CfnWebACL.StatementProperty(
+                        managed_rule_group_statement=wafv2.CfnWebACL.ManagedRuleGroupStatementProperty(
+                            vendor_name="AWS",
+                            name="AWSManagedRulesCommonRuleSet",
+                        )
+                    ),
+                ),
+            ],
+        )
+
+        wafv2.CfnWebACLAssociation(
+            self, "AgentApiWafAssociation",
+            resource_arn=f"arn:aws:apigateway:{self.region}::/restapis/{agent_api.rest_api_id}/stages/{agent_api.deployment_stage.stage_name}",
+            web_acl_arn=agent_waf_acl.attr_arn,
+        )
 
     #---------------------------------------------------------------------------
     # Dealership Website
@@ -549,7 +623,6 @@ class DealershipAiCdkStack(Stack):
         website_client.node.default_child.add_property_override(
             "CallbackURLs", [
                 f"https://{distribution.domain_name}/",
-                f"https://{distribution.domain_name}/callback.html"
             ]
         )
         
@@ -566,7 +639,6 @@ class DealershipAiCdkStack(Stack):
         window.COGNITO_CLIENT_ID = "{website_client.user_pool_client_id}";
         window.COGNITO_IDENTITY_POOL_ID = "{identity_pool.ref}";
         window.COGNITO_DOMAIN = "{domain_prefix}.auth.{self.region}.amazoncognito.com";
-        window.API_URL = "{api.url}";
         window.REGION = "{self.region}";
         """
         
