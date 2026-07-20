@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Vehicle Valuations - AnyCompany Auto Group</title>
     <link rel="stylesheet" href="styles.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <script src="config.js"></script>
 </head>
 <body>
@@ -16,11 +15,8 @@
         </div>
         <ul class="nav-links">
             <li><a href="index.html">Home</a></li>
-            <li><a href="#">Inventory</a></li>
-            <li><a href="#">Finance</a></li>
-            <li><a href="#">Service</a></li>
             <li><a href="aboutus.html">About Us</a></li>
-            <li><a href="#" class="cta-button">Contact Us</a></li>
+            <li><a href="valuations.html" class="active">Valuations</a></li>
         </ul>
     </nav>
 
@@ -29,7 +25,7 @@
         <div class="hero-content">
             <h1>Vehicle Valuations & Trade-ins</h1>
             <p>Get the best value for your current vehicle when upgrading to your next car</p>
-            <a href="#valuation-form" class="cta-button">Get Your Free Valuation</a>
+            <a href="aboutus.html" class="cta-button">Learn More About Us</a>
         </div>
     </div>
 
@@ -39,22 +35,22 @@
             <h2>Why Choose AnyCompany Auto for Your Trade-in?</h2>
             <div class="benefits-grid">
                 <div class="benefit-card">
-                    <i class="fas fa-pound-sign fa-3x"></i>
+                    <span class="benefit-icon">💷</span>
                     <h3>Competitive Pricing</h3>
                     <p>We offer market-leading valuations based on real market data, ensuring you receive a fair price for your vehicle.</p>
                 </div>
                 <div class="benefit-card">
-                    <i class="fas fa-clock fa-3x"></i>
+                    <span class="benefit-icon">⏱️</span>
                     <h3>Quick & Convenient</h3>
                     <p>Our valuation process is fast and straightforward, with same-day offers and instant payment options available.</p>
                 </div>
                 <div class="benefit-card">
-                    <i class="fas fa-shield-alt fa-3x"></i>
+                    <span class="benefit-icon">🛡️</span>
                     <h3>Transparent Process</h3>
                     <p>No hidden fees or last-minute adjustments. The price we quote is the price you'll receive.</p>
                 </div>
                 <div class="benefit-card">
-                    <i class="fas fa-car fa-3x"></i>
+                    <span class="benefit-icon">🚗</span>
                     <h3>Any Make or Model</h3>
                     <p>We accept all vehicles regardless of age, make, model or condition - even if you're not buying from us.</p>
                 </div>
@@ -135,32 +131,32 @@
             <h2>Getting the Best Value: Trade-in Tips</h2>
             <div class="tips-grid">
                 <div class="tip-card">
-                    <i class="fas fa-file-alt fa-2x"></i>
+                    <span class="tip-icon">📄</span>
                     <h3>Gather Documentation</h3>
                     <p>Bring your V5C logbook, service history, MOT certificates, and any warranty documentation to demonstrate your vehicle's care history.</p>
                 </div>
                 <div class="tip-card">
-                    <i class="fas fa-soap fa-2x"></i>
+                    <span class="tip-icon">🧽</span>
                     <h3>Clean Your Vehicle</h3>
                     <p>A clean car makes a better impression. Consider a professional valet service before your valuation appointment.</p>
                 </div>
                 <div class="tip-card">
-                    <i class="fas fa-wrench fa-2x"></i>
+                    <span class="tip-icon">🔧</span>
                     <h3>Minor Repairs</h3>
                     <p>Fix small issues like bulbs, wiper blades or minor cosmetic damage, but avoid spending on major repairs before trading in.</p>
                 </div>
                 <div class="tip-card">
-                    <i class="fas fa-key fa-2x"></i>
+                    <span class="tip-icon">🔑</span>
                     <h3>Bring All Keys</h3>
                     <p>Having all original keys and remotes can significantly impact your vehicle's value.</p>
                 </div>
                 <div class="tip-card">
-                    <i class="fas fa-tools fa-2x"></i>
+                    <span class="tip-icon">🧰</span>
                     <h3>Include Accessories</h3>
                     <p>Don't forget to bring any accessories that came with the car, such as roof racks, spare wheels, or cargo covers.</p>
                 </div>
                 <div class="tip-card">
-                    <i class="fas fa-clock fa-2x"></i>
+                    <span class="tip-icon">⏰</span>
                     <h3>Timing Matters</h3>
                     <p>Consider market trends when selling. Convertibles often fetch better prices in spring, while 4x4s may be more valuable in winter.</p>
                 </div>
@@ -168,100 +164,6 @@
         </div>
     </section>
 
-    <!-- Valuation Form -->
-    <section id="valuation-form" class="form-section">
-        <div class="container">
-            <h2>Get Your Free Valuation Today</h2>
-            <p>Fill out the form below to receive your initial valuation. It only takes a few minutes, and there's no obligation to sell.</p>
-            
-            <form class="valuation-form">
-                <div class="form-group">
-                    <h3>Vehicle Details</h3>
-                    <div class="form-row">
-                        <div class="form-input">
-                            <label for="registration">Registration Number*</label>
-                            <input type="text" id="registration" required placeholder="e.g. AB12 CDE">
-                        </div>
-                        <div class="form-input">
-                            <label for="mileage">Current Mileage*</label>
-                            <input type="number" id="mileage" required placeholder="e.g. 45000">
-                        </div>
-                    </div>
-                    <div class="form-row">
-                        <div class="form-input">
-                            <label for="make">Make</label>
-                            <input type="text" id="make" placeholder="e.g. Ford">
-                        </div>
-                        <div class="form-input">
-                            <label for="model">Model</label>
-                            <input type="text" id="model" placeholder="e.g. Focus">
-                        </div>
-                    </div>
-                    <div class="form-row">
-                        <div class="form-input">
-                            <label for="year">Year</label>
-                            <input type="number" id="year" placeholder="e.g. 2020">
-                        </div>
-                        <div class="form-input">
-                            <label for="condition">Condition</label>
-                            <select id="condition">
-                                <option value="">Please select</option>
-                                <option value="excellent">Excellent - Like new</option>
-                                <option value="good">Good - Minor wear and tear</option>
-                                <option value="fair">Fair - Visible wear and minor issues</option>
-                                <option value="poor">Poor - Significant issues or damage</option>
-                            </select>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="form-group">
-                    <h3>Your Details</h3>
-                    <div class="form-row">
-                        <div class="form-input">
-                            <label for="fullname">Full Name*</label>
-                            <input type="text" id="fullname" required>
-                        </div>
-                        <div class="form-input">
-                            <label for="email">Email Address*</label>
-                            <input type="email" id="email" required>
-                        </div>
-                    </div>
-                    <div class="form-row">
-                        <div class="form-input">
-                            <label for="phone">Phone Number*</label>
-                            <input type="tel" id="phone" required>
-                        </div>
-                        <div class="form-input">
-                            <label for="preferred-location">Preferred Location</label>
-                            <select id="preferred-location">
-                                <option value="">Please select</option>
-                                <option value="london">London Showroom</option>
-                                <option value="manchester">Manchester Showroom</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="form-row">
-                        <div class="form-checkbox">
-                            <input type="checkbox" id="buying-new">
-                            <label for="buying-new">I'm interested in purchasing a new vehicle</label>
-                        </div>
-                    </div>
-                    <div class="form-row">
-                        <div class="form-checkbox">
-                            <input type="checkbox" id="terms" required>
-                            <label for="terms">I agree to the terms and conditions*</label>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="form-submit">
-                    <button type="submit" class="cta-button">Submit Valuation Request</button>
-                    <p class="form-note">* Required fields. By submitting this form, you agree to our privacy policy and consent to be contacted regarding your valuation.</p>
-                </div>
-            </form>
-        </div>
-    </section>
 
     <!-- FAQs -->
     <section class="faq-section">
@@ -310,35 +212,17 @@
             <h2>What Our Customers Say About Our Valuation Service</h2>
             <div class="testimonial-slider">
                 <div class="testimonial">
-                    <div class="stars">
-                        <i class="fas fa-star"></i>
-                        <i class="fas fa-star"></i>
-                        <i class="fas fa-star"></i>
-                        <i class="fas fa-star"></i>
-                        <i class="fas fa-star"></i>
-                    </div>
+                    <div class="stars">★★★★★</div>
                     <p>"I was impressed with how much more AnyCompany Auto offered for my BMW compared to other dealers. The process was quick and transparent, and I used the value towards a new Mercedes."</p>
                     <p class="customer">- Michael T., London</p>
                 </div>
                 <div class="testimonial">
-                    <div class="stars">
-                        <i class="fas fa-star"></i>
-                        <i class="fas fa-star"></i>
-                        <i class="fas fa-star"></i>
-                        <i class="fas fa-star"></i>
-                        <i class="fas fa-star"></i>
-                    </div>
+                    <div class="stars">★★★★★</div>
                     <p>"After trying several online valuation tools, AnyCompany Auto offered me £1,200 more for my Audi. The inspection was thorough but fair, and the payment was in my account the same day."</p>
                     <p class="customer">- Sophia L., Manchester</p>
                 </div>
                 <div class="testimonial">
-                    <div class="stars">
-                        <i class="fas fa-star"></i>
-                        <i class="fas fa-star"></i>
-                        <i class="fas fa-star"></i>
-                        <i class="fas fa-star"></i>
-                        <i class="fas fa-star-half-alt"></i>
-                    </div>
+                    <div class="stars">★★★★½</div>
                     <p>"I had a car with some mechanical issues that other dealers wouldn't touch. AnyCompany Auto gave me a fair valuation considering the condition, and handled all the paperwork for me."</p>
                     <p class="customer">- David K., Liverpool</p>
                 </div>
@@ -352,9 +236,8 @@
             <h2>Ready to Get Started?</h2>
             <p>Contact our valuation specialists today to discuss your vehicle or schedule an appointment.</p>
             <div class="cta-buttons">
-                <a href="#" class="cta-button"><i class="fas fa-phone"></i> Call London</a>
-                <a href="#" class="cta-button"><i class="fas fa-phone"></i> Call Manchester</a>
-                <a href="#" class="secondary-button"><i class="fas fa-envelope"></i> Email Us</a>
+                <a href="tel:555-0100" class="cta-button">📞 Call London: 555-0100</a>
+                <a href="tel:555-0199" class="cta-button">📞 Call Manchester: 555-0199</a>
             </div>
         </div>
     </section>
@@ -364,8 +247,8 @@
         <div class="footer-content">
             <div class="footer-section">
                 <h3>AnyCompany Auto Group</h3>
-                <p>123 Any Street<br>, London, UK<br>Phone: 555-0100</p>
-                <p>987 Main Street<br>, Manchester, UK<br>Phone: 555-0199</p>
+                <p>123 Any Street<br>London, UK<br>Phone: 555-0100</p>
+                <p>987 Main Street<br>Manchester, UK<br>Phone: 555-0199</p>
             </div>
             <div class="footer-section">
                 <h3>Hours</h3>
@@ -375,24 +258,13 @@
                 <h3>Links</h3>
                 <ul>
                     <li><a href="index.html">Home</a></li>
-                    <li><a href="#">Inventory</a></li>
-                    <li><a href="#">Financing</a></li>
-                    <li><a href="#">Service</a></li>
                     <li><a href="aboutus.html">About Us</a></li>
+                    <li><a href="valuations.html">Valuations</a></li>
                 </ul>
-            </div>
-            <div class="footer-section">
-                <h3>Connect</h3>
-                <div class="social-icons">
-                    <a href="#"><i class="fab fa-facebook"></i></a>
-                    <a href="#"><i class="fab fa-twitter"></i></a>
-                    <a href="#"><i class="fab fa-instagram"></i></a>
-                    <a href="#"><i class="fab fa-youtube"></i></a>
-                </div>
             </div>
         </div>
         <div class="footer-bottom">
-            <p>&copy; 2025 AnyCompany Auto Group. All rights reserved.</p>
+            <p>&copy; 2026 AnyCompany Auto Group. All rights reserved.</p>
         </div>
     </footer>
 
@@ -400,30 +272,26 @@
     <div class="chat-widget" id="chat-widget">
         <!-- Chat toggle button -->
         <div class="chat-toggle" id="chat-toggle">
-            <div class="chat-toggle-icon">
-                <i class="fas fa-comment"></i>
-            </div>
+            <div class="chat-toggle-icon">💬</div>
             <div class="chat-toggle-text">Chat with us</div>
         </div>
         <!-- Chat window -->
         <div class="chat-window" id="chat-window">
             <div class="chat-header">
-                <h3><i class="fas fa-car"></i> AnyCompany Auto Assistant</h3>
-                <button id="minimize-chat"><i class="fas fa-minus"></i></button>
+                <h3>🚗 AnyCompany Auto Assistant</h3>
+                <button id="minimize-chat">─</button>
             </div>
             <div class="chat-messages" id="chat-messages">
                 <div class="message bot">
                     <div class="message-content">
-                        <i class="fas fa-robot bot-icon"></i>
+                        <span class="bot-icon">🤖</span>
                         <div class="message-text">Hi there! I'm your AnyCompany Auto virtual assistant. Would you like a quick estimate of your vehicle's value? I can also help answer questions about our trade-in process.</div>
                     </div>
                 </div>
             </div>
             <div class="chat-input-container">
                 <textarea id="user-input" placeholder="Type your message here..." rows="1"></textarea>
-                <button id="send-button">
-                    <i class="fas fa-paper-plane"></i>
-                </button>
+                <button id="send-button">➤</button>
             </div>
         </div>
     </div>
